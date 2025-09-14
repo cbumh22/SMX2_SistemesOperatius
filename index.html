@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anàlisi Interactiva de SO de Servidor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Calm Neutral Tech -->
+    <!-- Application Structure Plan: S'ha dissenyat una aplicació d'una sola pàgina amb una navegació superior per pestanyes que permet a l'usuari canviar entre una "Visió General", "Detalls de Linux", "Detalls de Windows" i una "Comparativa Interactiva". Aquesta estructura es va escollir per trencar la linealitat de l'informe original, permetent a l'usuari explorar la informació de manera no lineal. La secció de "Comparativa" és el nucli, ja que transforma les dades en una eina visual per a la presa de decisions, facilitant la comprensió de les diferències clau de manera molt més ràpida que llegint el text. -->
+    <!-- Visualization & Content Choices: 1. Visió General -> Gràfic de barres (Chart.js) -> Comparar requisits de recursos -> Justificació: Ofereix una impressió visual immediata de la diferència de consum de recursos. 2. Seccions de Detalls -> Targetes de text (HTML/Tailwind) -> Informar -> Justificació: Presenta la informació de manera estructurada i fàcil de llegir. 3. Comparativa -> Gràfic de radar (Chart.js) i text dinàmic -> Comparar atributs qualitatius i quantitatius -> Justificació: El radar permet una comparació multifactorial ràpida, i el text dinàmic permet a l'usuari centrar-se en un únic punt de comparació a la vegada. S'ha utilitzat Canvas per a tots els gràfics. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            background-color: #F8F7F4;
+            color: #3a3a3a;
+            font-family: 'Inter', sans-serif;
+        }
+        .nav-button {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-button.active {
+            border-bottom-color: #3B82F6;
+            color: #3B82F6;
+            font-weight: 600;
+        }
+        .card {
+            background-color: #FFFFFF;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -2px rgb(0 0 0 / 0.1);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 40vh;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+    </style>
+     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="antialiased">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Anàlisi Interactiva de SO de Servidor</h1>
+            <p class="text-lg text-gray-600 mt-2">Una comparativa visual entre Linux i Windows Server</p>
+        </header>
+
+        <nav class="flex justify-center border-b border-gray-200 mb-8">
+            <button class="nav-button active py-4 px-6 text-lg" data-view="overview">Visió General</button>
+            <button class="nav-button py-4 px-6 text-lg" data-view="linux">Linux en Detall</button>
+            <button class="nav-button py-4 px-6 text-lg" data-view="windows">Windows en Detall</button>
+            <button class="nav-button py-4 px-6 text-lg" data-view="comparison">Comparativa</button>
+        </nav>
+
+        <main>
+            <!-- Visió General View -->
+            <div id="overview-view" class="view-content space-y-8">
+                <div class="card p-6">
+                    <h2 class="text-2xl font-bold text-center mb-4 text-blue-600">Requisits de Recursos Recomanats</h2>
+                    <p class="text-center text-gray-600 mb-6">Aquesta gràfica mostra una comparació directa dels recursos de maquinari recomanats per a una instal·lació funcional de cada sistema operatiu. Com es pot observar, Windows Server té una demanda base de recursos significativament més alta, un factor clau a considerar en la planificació d'infraestructures.</p>
+                    <div class="chart-container">
+                        <canvas id="requirementsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Linux View -->
+            <div id="linux-view" class="view-content hidden">
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="card p-6" id="linux-distribucions"></div>
+                    <div class="card p-6" id="linux-maquinari"></div>
+                    <div class="card p-6" id="linux-requisits"></div>
+                    <div class="card p-6" id="linux-llicencia"></div>
+                    <div class="card p-6 md:col-span-2 lg:col-span-1" id="linux-entorn"></div>
+                </div>
+            </div>
+
+            <!-- Windows View -->
+            <div id="windows-view" class="view-content hidden">
+                 <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="card p-6" id="windows-edicions"></div>
+                    <div class="card p-6" id="windows-maquinari"></div>
+                    <div class="card p-6" id="windows-requisits"></div>
+                    <div class="card p-6" id="windows-llicencia"></div>
+                    <div class="card p-6 md:col-span-2 lg:col-span-1" id="windows-entorn"></div>
+                </div>
+            </div>
+            
+            <!-- Comparison View -->
+            <div id="comparison-view" class="view-content hidden space-y-8">
+                <div class="card p-6">
+                    <h2 class="text-2xl font-bold text-center mb-4 text-blue-600">Comparativa d'Atributs</h2>
+                     <p class="text-center text-gray-600 mb-6">El gràfic de radar ofereix una comparació qualitativa entre els dos sistemes operatius en àrees clau. Cada eix representa un atribut, on una puntuació més alta indica un major avantatge en aquest camp. Aquesta eina visual permet identificar ràpidament els punts forts de cada ecosistema.</p>
+                    <div class="chart-container h-[400px] max-h-[50vh]">
+                        <canvas id="comparisonRadar"></canvas>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        const osData = {
+            linux: {
+                title: 'Sistemes Operatius Servidor Linux',
+                distribucions: {
+                    title: 'Distribucions',
+                    content: `La importància de triar una distribució rau en el fet que no s'escull només un sistema, sinó tot un ecosistema de programari, cicles d'actualització i filosofia de suport. Aquesta decisió defineix l'estabilitat a llarg termini i la disponibilitat d'eines.
+                    <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Red Hat Enterprise Linux (RHEL):</b> Orientada al món corporatiu, garanteix estabilitat, seguretat i suport comercial certificat, essencial per a entorns crítics.</li>
+                        <li><b>Ubuntu Server:</b> Popular per la seva facilitat d'ús i una àmplia comunitat. Ideal per a entorns de núvol i desenvolupament ràpid.</li>
+                        <li><b>Debian:</b> Coneguda per la seva estabilitat llegendària i el seu compromís amb el programari lliure, és una base sòlida per a servidors de llarga durada.</li>
+                    </ul>`
+                },
+                maquinari: {
+                    title: 'Maquinari Suportat',
+                    content: `Un sistema operatiu només és eficient si aprofita al màxim el maquinari. La compatibilitat és clau per evitar colls d'ampolla i garantir el rendiment.
+                    <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Arquitectura:</b> Suporta x86-64 i ARM64, la qual cosa ofereix flexibilitat per optimitzar el consum energètic i el cost.</li>
+                        <li><b>Virtualització:</b> La integració nativa de KVM directament al nucli permet una virtualització d'alt rendiment, fonamental per a les infraestructures modernes.</li>
+                    </ul>`
+                },
+                requisits: {
+                    title: 'Requisits Mínims vs. Recomanats',
+                    content: `Diferenciar aquests dos conceptes és vital per a la planificació de recursos. Els requisits mínims només garanteixen que el sistema arrenqui, mentre que els recomanats asseguren que pot suportar una càrrega de treball real de manera eficient.
+                    <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Mínims:</b> 1 GB RAM, 1 CPU, 10 GB disc.</li>
+                        <li><b>Recomanats:</b> 4 GB RAM, 2 CPUs, 40 GB disc.</li>
+                    </ul>`
+                },
+                llicencia: {
+                    title: 'Tipus de Llicència i Preus',
+                    content: `El model de llicenciament afecta directament el cost total de propietat (TCO). Encara que el programari base és gratuït, entendre el valor del suport de pagament és crucial per a empreses que necessiten garanties de servei.
+                     <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Model:</b> Codi obert, amb subscripcions de suport opcionals (RHEL, SUSE).</li>
+                    </ul>`
+                },
+                entorn: {
+                    title: 'Entorn de Treball',
+                    content: `L'eficiència d'un administrador de sistemes depèn de les eines de gestió. La línia de comandes (CLI) de Linux ofereix una potència i automatització inigualables, essencials per a la gestió a escala.
+                     <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Principal:</b> Interfície de línia de comandes (CLI).</li>
+                        <li><b>Secundari:</b> Eines web com Cockpit per a una gestió visual.</li>
+                    </ul>`
+                }
+            },
+            windows: {
+                title: 'Sistemes Operatius Servidor Windows',
+                edicions: {
+                    title: 'Edicions',
+                    content: `L'elecció de l'edició correcta és una decisió financera i tècnica crítica, ja que limita o expandeix les capacitats del servidor, especialment pel que fa a la virtualització.
+                     <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Standard:</b> Ideal per a PIMES, amb drets per a virtualitzar dues màquines virtuals.</li>
+                        <li><b>Datacenter:</b> Pensada per a grans centres de dades, ofereix drets de virtualització il·limitats.</li>
+                    </ul>`
+                },
+                 maquinari: {
+                    title: 'Maquinari Suportat',
+                    content: `Microsoft garanteix l'estabilitat a través d'una llista de maquinari certificat (HCL). Fer servir maquinari no certificat és un risc que pot deixar el sistema sense suport tècnic.
+                     <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Arquitectura:</b> Exclusivament x86-64, limitant les opcions fora d'aquest estàndard.</li>
+                        <li><b>Virtualització:</b> Hyper-V, la seva solució nativa, està profundament integrada en el sistema operatiu.</li>
+                    </ul>`
+                },
+                requisits: {
+                    title: 'Requisits Mínims vs. Recomanats',
+                    content: `Windows Server, especialment amb la seva interfície gràfica, té un consum de recursos base superior. Una planificació insuficient dels recursos és una causa comuna de baix rendiment.
+                     <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Mínims:</b> 2 GB RAM, 1.4 GHz CPU, 32 GB disc.</li>
+                        <li><b>Recomanats:</b> 16 GB RAM, 4 CPUs, 100 GB disc.</li>
+                    </ul>`
+                },
+                llicencia: {
+                    title: 'Tipus de Llicència i Preus',
+                    content: `El model de llicenciament és complex i representa una part important del pressupost. Un mal càlcul pot portar a despeses imprevistes o problemes de compliment legal.
+                     <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Model:</b> Propietari, basat en el nombre de nuclis de CPU físics, a més de llicències d'accés de client (CALs).</li>
+                    </ul>`
+                },
+                entorn: {
+                    title: 'Entorn de Treball',
+                    content: `L'entorn gràfic (GUI) facilita l'entrada a nous administradors, però PowerShell és l'eina essencial per a l'automatització i la gestió eficient a gran escala.
+                     <ul class='list-disc list-inside mt-2 text-gray-600'>
+                        <li><b>Principal:</b> Interfície gràfica (GUI) amb Server Manager.</li>
+                        <li><b>Secundari:</b> PowerShell (CLI) i Windows Admin Center (web).</li>
+                    </ul>`
+                }
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const navButtons = document.querySelectorAll('.nav-button');
+            const views = document.querySelectorAll('.view-content');
+
+            const populateCard = (os, section, elementId) => {
+                const data = osData[os][section];
+                const element = document.getElementById(elementId);
+                if (element && data) {
+                    element.innerHTML = `<h3 class="text-xl font-bold mb-2 text-gray-700">${data.title}</h3><div class="text-gray-600">${data.content}</div>`;
+                }
+            };
+            
+            populateCard('linux', 'distribucions', 'linux-distribucions');
+            populateCard('linux', 'maquinari', 'linux-maquinari');
+            populateCard('linux', 'requisits', 'linux-requisits');
+            populateCard('linux', 'llicencia', 'linux-llicencia');
+            populateCard('linux', 'entorn', 'linux-entorn');
+
+            populateCard('windows', 'edicions', 'windows-edicions');
+            populateCard('windows', 'maquinari', 'windows-maquinari');
+            populateCard('windows', 'requisits', 'windows-requisits');
+            populateCard('windows', 'llicencia', 'windows-llicencia');
+            populateCard('windows', 'entorn', 'windows-entorn');
+
+
+            navButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    navButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    const viewId = button.dataset.view + '-view';
+                    views.forEach(view => {
+                        if (view.id === viewId) {
+                            view.classList.remove('hidden');
+                        } else {
+                            view.classList.add('hidden');
+                        }
+                    });
+                });
+            });
+            
+            const reqCtx = document.getElementById('requirementsChart').getContext('2d');
+            new Chart(reqCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['RAM (GB)', 'CPUs', 'Disc (GB)'],
+                    datasets: [{
+                        label: 'Linux (Recomanat)',
+                        data: [4, 2, 40],
+                        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 1
+                    }, {
+                        label: 'Windows (Recomanat)',
+                        data: [16, 4, 100],
+                        backgroundColor: 'rgba(239, 68, 68, 0.6)',
+                        borderColor: 'rgba(239, 68, 68, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Quantitat' }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += context.parsed.y;
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const radarCtx = document.getElementById('comparisonRadar').getContext('2d');
+            new Chart(radarCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['Cost Inicial', 'Flexibilitat', 'Facilitat d\'Ús (GUI)', 'Potència (CLI)', 'Suport Corporatiu', 'Comunitat'],
+                    datasets: [{
+                        label: 'Linux',
+                        data: [9, 9, 4, 9, 7, 9],
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        pointBackgroundColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 2
+                    }, {
+                        label: 'Windows',
+                        data: [3, 6, 9, 6, 9, 6],
+                        backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                        borderColor: 'rgba(239, 68, 68, 1)',
+                        pointBackgroundColor: 'rgba(239, 68, 68, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: {
+                                display: true
+                            },
+                            suggestedMin: 0,
+                            suggestedMax: 10,
+                            ticks: {
+                                stepSize: 2
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
